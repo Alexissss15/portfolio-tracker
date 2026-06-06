@@ -1,0 +1,574 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Portfolio Tracker{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub" id="last-import">Chargement...</p>
+  </div>
+  <div class="header-actions">
+    <!-- Broker tabs -->
+    <div class="account-tabs" id="account-tabs">
+      <button class="account-tab active" onclick="switchAccount('all', this)">Tous</button>
+      <button class="account-tab" onclick="switchAccount('IB', this)">
+        <img src="/static/img/brokers/ib.png" alt="IB"> IB
+      </button>
+      <button class="account-tab" onclick="switchAccount('BD', this)">
+        <img src="/static/img/brokers/bd.png" alt="BD"> BD
+      </button>
+      <button class="account-tab" onclick="switchAccount('TR', this)">
+        <img src="/static/img/brokers/tr.png" alt="TR"> TR
+      </button>
+    </div>
+    <!-- Actions -->
+    <button id="btn-refresh" class="btn btn-secondary" onclick="refreshPrices()">
+      <svg id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polyline points="23 4 23 10 17 10"/>
+        <polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      <span id="refresh-label">Actualiser</span>
+    </button>
+    <a href="/upload" class="btn btn-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      Importer
+    </a>
+  </div>
+</div>
+
+<div id="alert-box" class="hidden"></div>
+
+<!-- KPI Strip -->
+<div class="kpi-strip">
+  <div class="kpi-item">
+    <div class="kpi-label">Valeur totale</div>
+    <div class="kpi-value" id="kpi-total">–</div>
+    <div class="kpi-sub" id="kpi-cost">–</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-label">P&L latent</div>
+    <div class="kpi-value" id="kpi-pnl">–</div>
+    <div class="kpi-sub" id="kpi-pnl-pct">–</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-label">P&L réalisé</div>
+    <div class="kpi-value" id="kpi-realized">–</div>
+    <div class="kpi-sub">positions clôturées</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-label">Positions</div>
+    <div class="kpi-value" id="kpi-count">–</div>
+    <div class="kpi-sub">actives</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-label">Meilleure</div>
+    <div class="kpi-value pos" id="kpi-best">–</div>
+    <div class="kpi-sub" id="kpi-best-sym">–</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-label">Pire</div>
+    <div class="kpi-value neg" id="kpi-worst">–</div>
+    <div class="kpi-sub" id="kpi-worst-sym">–</div>
+  </div>
+</div>
+
+<!-- Main grid: history chart (left) + sector/geo (right) -->
+<div class="dash-main-grid">
+
+  <!-- History chart — dominant left -->
+  <div class="card" style="padding:18px 20px;">
+    <div class="card-header">
+      <span class="card-title" id="history-title">Evolution du portefeuille</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <div class="period-selector" id="period-selector">
+          <button class="period-btn" onclick="selectPeriod('1mo',this)">1M</button>
+          <button class="period-btn" onclick="selectPeriod('6mo',this)">6M</button>
+          <button class="period-btn" onclick="selectPeriod('1y',this)">1A</button>
+          <button class="period-btn active" onclick="selectPeriod('2y',this)">2A</button>
+          <button class="period-btn" onclick="selectPeriod('5y',this)">5A</button>
+        </div>
+        <div class="mode-toggle">
+          <button id="btn-mode-value" class="mode-btn active" onclick="setHistoryMode('value')">€</button>
+          <button id="btn-mode-pct" class="mode-btn" onclick="setHistoryMode('pct')">%</button>
+        </div>
+      </div>
+    </div>
+    <div id="chart-history" style="height:300px;">
+      <div class="chart-loading">
+        <span class="spinner"></span> Calcul en cours...
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: sector + geo stacked -->
+  <div class="dash-side-charts">
+    <div class="card" style="flex:1;padding:16px 18px;">
+      <div class="card-header" style="margin-bottom:10px;">
+        <span class="card-title">Sectoriel</span>
+      </div>
+      <div id="chart-sector" style="height:190px;"></div>
+    </div>
+    <div class="card" style="flex:1;padding:16px 18px;">
+      <div class="card-header" style="margin-bottom:10px;">
+        <span class="card-title">Géographie</span>
+      </div>
+      <div id="chart-geo" style="height:190px;"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Performance par position -->
+<div class="card" style="margin-bottom:10px;padding:18px 20px;">
+  <div class="card-header">
+    <span class="card-title">Performance par position</span>
+  </div>
+  <div id="chart-perf" style="height:280px;"></div>
+</div>
+
+<!-- Positions ouvertes -->
+<div class="card" style="margin-bottom:10px;padding:0;">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+    <span style="font-size:13px;font-weight:600;color:var(--text-1);">Positions ouvertes</span>
+    <input id="search" type="text" placeholder="Rechercher..." style="width:200px;" oninput="applyFilters()">
+  </div>
+  <div class="table-wrap">
+    <table id="positions-table">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortBy('symbol')" style="cursor:pointer;">Symbole <span id="sort-symbol"></span></th>
+          <th class="sortable" onclick="sortBy('description')" style="cursor:pointer;">Nom <span id="sort-description"></span></th>
+          <th class="sortable" onclick="sortBy('quantity')" style="cursor:pointer;">Qté <span id="sort-quantity"></span></th>
+          <th>PRU / Cours</th>
+          <th class="sortable" onclick="sortBy('market_value_eur')" style="cursor:pointer;">Valeur <span id="sort-market_value_eur"></span></th>
+          <th class="sortable" onclick="sortBy('unrealized_pnl_pct')" style="cursor:pointer;">P&L <span id="sort-unrealized_pnl_pct"></span></th>
+        </tr>
+      </thead>
+      <tbody id="positions-body">
+        <tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:40px;">
+          Chargement...
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Positions clôturées -->
+<div class="card" id="closed-section" style="padding:0;display:none;">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 14px;border-bottom:1px solid var(--border);">
+    <span style="font-size:13px;font-weight:600;color:var(--text-1);">Positions clôturées</span>
+    <span id="closed-total" style="font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums;"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="closed-table">
+      <thead>
+        <tr>
+          <th>Symbole</th>
+          <th>Ouverture</th>
+          <th>Cloture</th>
+          <th>Trades</th>
+          <th>P&L</th>
+          <th>P&L EUR</th>
+        </tr>
+      </thead>
+      <tbody id="closed-body"></tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allPositions  = [];
+let sortKey       = 'market_value_eur';
+let sortDir       = -1;
+let currentAccount = 'all';
+let historyData   = [];
+let historyMode   = 'value';
+let currentPeriod = '2y';
+
+// ── Account switcher ─────────────────────────────
+function switchAccount(account, btn) {
+  currentAccount = account;
+  document.querySelectorAll('.account-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadDashboard();
+}
+
+// ── Load dashboard data ──────────────────────────
+async function loadDashboard() {
+  const url = currentAccount === 'all'
+    ? '/api/portfolio'
+    : `/api/portfolio?account=${currentAccount}`;
+  const res  = await fetch(url);
+  const data = await res.json();
+
+  allPositions = data.positions || [];
+
+  // KPIs
+  document.getElementById('kpi-total').textContent    = fmtEur(data.total_value);
+  const usdRate = data.fx_rates?.USD ? (1/data.fx_rates.USD).toFixed(4) : '–';
+  document.getElementById('kpi-cost').textContent = `Cout: ${fmtEur(data.total_cost)} · 1€=${usdRate}$`;
+
+  const pnlEl = document.getElementById('kpi-pnl');
+  pnlEl.textContent  = fmtEurPnl(data.total_pnl);
+  pnlEl.className    = 'kpi-value ' + pnlClass(data.total_pnl);
+  document.getElementById('kpi-pnl-pct').textContent = fmtPct(data.total_pnl_pct);
+
+  document.getElementById('kpi-count').textContent = allPositions.length;
+
+  const realEl = document.getElementById('kpi-realized');
+  realEl.textContent = fmtEurPnl(data.total_realized_eur);
+  realEl.className   = 'kpi-value ' + pnlClass(data.total_realized_eur);
+
+  if (allPositions.length) {
+    const sorted = [...allPositions].sort((a,b) => b.unrealized_pnl_pct - a.unrealized_pnl_pct);
+    const best = sorted[0], worst = sorted[sorted.length-1];
+    document.getElementById('kpi-best').textContent     = fmtPct(best.unrealized_pnl_pct);
+    document.getElementById('kpi-best-sym').textContent = best.symbol;
+    document.getElementById('kpi-worst').textContent    = fmtPct(worst.unrealized_pnl_pct);
+    document.getElementById('kpi-worst-sym').textContent= worst.symbol;
+  }
+
+  renderClosedTable(data.closed_positions || []);
+
+  document.getElementById('last-import').textContent = data.last_import
+    ? 'Import: ' + new Date(data.last_import).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : 'Aucun import';
+
+  renderTable(allPositions);
+  renderPerfChart(allPositions);
+  renderSectorChart(data.sector_breakdown || []);
+  renderGeoChart(data.geo_breakdown || []);
+}
+
+// ── Render positions table ───────────────────────
+function renderTable(positions) {
+  const tbody = document.getElementById('positions-body');
+  if (!positions.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:40px;">
+      Aucune position. <a href="/upload" style="color:var(--accent);">Importer un CSV</a>.
+    </td></tr>`;
+    return;
+  }
+
+  const ACCOUNT_COLOR = { IB: '#6366f1', BD: '#e63946', TR: '#00b386' };
+  const ACCOUNT_LOGO  = {
+    IB: '/static/img/brokers/ib.png',
+    BD: '/static/img/brokers/bd.png',
+    TR: '/static/img/brokers/tr.png',
+  };
+
+  tbody.innerHTML = positions.map(p => {
+    const pru   = p.avg_cost      ? p.avg_cost.toFixed(2)      : '–';
+    const cours = p.current_price ? p.current_price.toFixed(2)  : '–';
+    const ccy   = p.currency || '';
+    const accentColor = ACCOUNT_COLOR[p.account] || 'var(--border-med)';
+
+    const priceLine = `<span style="color:var(--text-3);font-family:'JetBrains Mono',monospace;font-size:12px;">${pru}</span>`
+      + `<span style="color:var(--text-3);margin:0 5px;font-size:11px;">></span>`
+      + `<span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;">${cours}</span>`
+      + `<span style="color:var(--text-3);font-size:10.5px;margin-left:3px;">${ccy}</span>`;
+
+    const parts = [];
+    if (p.account) {
+      const logoSrc = ACCOUNT_LOGO[p.account];
+      parts.push(logoSrc
+        ? `<img src="${logoSrc}" alt="${p.account}" style="width:13px;height:13px;object-fit:contain;border-radius:2px;vertical-align:middle;">`
+        : `<span style="color:${accentColor}">${p.account}</span>`
+      );
+    }
+    if (p.asset_class === 'ETF') {
+      parts.push('ETF' + (p.etf_type ? ` ${p.etf_type}` : ''));
+      if (p.ter) parts.push(`TER ${p.ter.toFixed(2)}%`);
+    } else if (p.sector) {
+      parts.push(p.sector);
+    }
+
+    const subLine = parts.length
+      ? `<div style="font-size:10.5px;color:var(--text-3);margin-top:2px;display:flex;gap:5px;align-items:center;">
+          ${parts.map((t,i) => i===0 ? t : `<span style="opacity:.3">·</span><span>${t}</span>`).join('')}
+         </div>`
+      : '';
+
+    return `
+    <tr onclick="location.href='/position/${encodeURIComponent(p.symbol)}'"
+        style="border-left:2px solid ${accentColor};">
+      <td style="padding-left:14px;">
+        <div class="symbol-cell">${p.symbol}</div>
+      </td>
+      <td>
+        <div class="name-cell" title="${p.description}">${p.description}</div>
+        ${subLine}
+      </td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12.5px;">${p.quantity}</td>
+      <td style="white-space:nowrap;">${priceLine}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:600;color:var(--text-1);">
+        ${p.market_value_eur != null ? fmtEur(p.market_value_eur) : '–'}
+      </td>
+      <td style="white-space:nowrap;">
+        <span class="badge ${p.unrealized_pnl_pct >= 0 ? 'badge-green' : 'badge-red'}">
+          ${fmtPct(p.unrealized_pnl_pct)}
+        </span>
+        <div style="font-size:10.5px;color:${p.unrealized_pnl_eur>=0?'var(--green)':'var(--red)'};margin-top:2px;font-variant-numeric:tabular-nums;">
+          ${fmtEurPnl(p.unrealized_pnl_eur)}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Render closed positions ──────────────────────
+function renderClosedTable(closed) {
+  const section = document.getElementById('closed-section');
+  if (!closed.length) { section.style.display = 'none'; return; }
+  section.style.display = '';
+  const totalEur = closed.reduce((s,c) => s+c.pnl_eur, 0);
+  document.getElementById('closed-total').textContent = `Total realise: ${fmtEurPnl(totalEur)}`;
+  document.getElementById('closed-body').innerHTML = closed.map(c => `
+    <tr>
+      <td class="symbol-cell">${c.symbol}</td>
+      <td style="color:var(--text-3);font-size:12px;">${c.open_date}</td>
+      <td style="color:var(--text-3);font-size:12px;">${c.close_date}</td>
+      <td style="text-align:center;color:var(--text-3);">${c.trades_count}</td>
+      <td class="${pnlClass(c.pnl)}" style="font-family:'JetBrains Mono',monospace;font-size:12px;">${c.pnl>=0?'+':''}${c.pnl.toFixed(2)} ${c.currency}</td>
+      <td class="${pnlClass(c.pnl_eur)}" style="font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:600;">${fmtEurPnl(c.pnl_eur)}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Charts ───────────────────────────────────────
+function renderPerfChart(positions) {
+  if (!positions.length) return;
+  const sorted = [...positions].sort((a,b) => a.unrealized_pnl_pct - b.unrealized_pnl_pct);
+  Plotly.newPlot('chart-perf', [{
+    type: 'bar',
+    x: sorted.map(p => p.unrealized_pnl_pct),
+    y: sorted.map(p => p.symbol),
+    orientation: 'h',
+    marker: { color: sorted.map(p => p.unrealized_pnl_pct >= 0 ? '#22c55e' : '#ef4444') },
+    hovertemplate: '<b>%{y}</b>: %{x:.2f}%<extra></extra>',
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { family: 'Geist', color: '#505050', size: 11.5 },
+    margin: { t: 8, r: 10, b: 28, l: 68 },
+    xaxis: { gridcolor: '#1a1a1a', zeroline: true, zerolinecolor: '#333', tickfont: { family: 'JetBrains Mono', size: 11 } },
+    yaxis: { gridcolor: 'transparent', tickfont: { family: 'JetBrains Mono', size: 11 } },
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderSectorChart(breakdown) {
+  if (!breakdown.length) return;
+  const top = [...breakdown].sort((a,b) => b.value-a.value).slice(0, 8);
+  const total = top.reduce((s,x) => s+x.value, 0);
+  const COLORS = ['#5c6cf9','#22c55e','#eab308','#ec4899','#06b6d4','#8b5cf6','#84cc16','#f97316'];
+  Plotly.newPlot('chart-sector', [{
+    type: 'bar', orientation: 'h',
+    x: top.map(s => s.value),
+    y: top.map(s => s.sector),
+    text: top.map(s => (s.value/total*100).toFixed(0) + '%'),
+    textposition: 'outside',
+    cliponaxis: false,
+    marker: { color: top.map((_,i) => COLORS[i % COLORS.length]) },
+    hovertemplate: '<b>%{y}</b><br>%{x:,.0f} EUR<extra></extra>',
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { family: 'Geist', color: '#505050', size: 11 },
+    margin: { t: 4, r: 42, b: 16, l: 110 },
+    xaxis: { gridcolor: '#1a1a1a', zeroline: false, showticklabels: false },
+    yaxis: { gridcolor: 'transparent', automargin: true, tickfont: { size: 11 } },
+    bargap: 0.3,
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderGeoChart(breakdown) {
+  if (!breakdown.length) return;
+  const REGION_COLORS = {
+    'Amerique du Nord': '#5c6cf9',
+    'Europe':           '#22c55e',
+    'Asie-Pacifique':   '#eab308',
+    'Marches emergents':'#06b6d4',
+    'Autres':           '#555',
+  };
+  // Handle accented chars too
+  const getColor = r => REGION_COLORS[r]
+    || REGION_COLORS[r.normalize('NFD').replace(/[̀-ͯ]/g,'')]
+    || '#555';
+  Plotly.newPlot('chart-geo', [{
+    type: 'pie',
+    labels: breakdown.map(s => s.region),
+    values: breakdown.map(s => s.value),
+    hole: 0.55,
+    textinfo: 'percent',
+    hovertemplate: '<b>%{label}</b><br>%{value:,.0f} EUR<br>%{percent}<extra></extra>',
+    marker: { colors: breakdown.map(s => getColor(s.region)) },
+    textfont: { family: 'Geist', size: 11 },
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { family: 'Geist', color: '#505050', size: 11 },
+    margin: { t: 8, r: 8, b: 8, l: 8 },
+    legend: { font: { family: 'Geist', color: '#505050', size: 11 }, bgcolor: 'transparent', orientation: 'v' },
+    showlegend: true,
+  }, { responsive: true, displayModeBar: false });
+}
+
+// ── Sort & filter ────────────────────────────────
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = (key === 'symbol' || key === 'description') ? 1 : -1; }
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('search').value;
+  let filtered = q
+    ? allPositions.filter(p =>
+        p.symbol.includes(q.toUpperCase()) ||
+        (p.description||'').toLowerCase().includes(q.toLowerCase()) ||
+        (p.sector||'').toLowerCase().includes(q.toLowerCase())
+      )
+    : [...allPositions];
+
+  filtered.sort((a,b) => {
+    const av = a[sortKey] ?? (typeof a[sortKey]==='string' ? '' : -Infinity);
+    const bv = b[sortKey] ?? (typeof b[sortKey]==='string' ? '' : -Infinity);
+    if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+    return (av - bv) * sortDir;
+  });
+
+  ['symbol','description','quantity','market_value_eur','unrealized_pnl_eur','unrealized_pnl_pct'].forEach(k => {
+    const el = document.getElementById('sort-' + k);
+    if (el) el.textContent = k === sortKey ? (sortDir===1 ? ' ↑' : ' ↓') : '';
+  });
+
+  renderTable(filtered);
+}
+
+// ── Refresh ──────────────────────────────────────
+async function refreshPrices() {
+  const btn   = document.getElementById('btn-refresh');
+  const icon  = document.getElementById('refresh-icon');
+  const label = document.getElementById('refresh-label');
+  btn.disabled = true;
+  label.textContent = 'Actualisation...';
+  icon.style.animation = 'spin 1s linear infinite';
+  showAlert('warning', 'Recuperation des cours (~30s)...');
+  try {
+    const res  = await fetch('/api/refresh', { method: 'POST' });
+    const data = await res.json();
+    if (data.error) { showAlert('error', data.error); return; }
+    showAlert('success', 'Cours mis a jour.');
+    loadDashboard();
+    loadHistory(currentPeriod);
+  } catch(e) {
+    showAlert('error', 'Erreur reseau: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    label.textContent = 'Actualiser';
+    icon.style.animation = '';
+  }
+}
+
+function showAlert(type, msg) {
+  const el  = document.getElementById('alert-box');
+  const cls = type==='success' ? 'alert-success' : type==='error' ? 'alert-error' : 'alert-warning';
+  el.innerHTML = `<div class="alert ${cls}">${msg}</div>`;
+  el.classList.remove('hidden');
+  if (type !== 'error') setTimeout(() => el.classList.add('hidden'), 5000);
+}
+
+// ── Utils ────────────────────────────────────────
+const fmtEur    = v => v==null ? '–' : new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v);
+const fmtEurPnl = v => v==null ? '–' : (v>=0?'+':'')+fmtEur(v);
+const fmtPct    = v => v==null ? '–' : (v>=0?'+':'')+v.toFixed(2)+'%';
+const pnlClass  = v => v==null ? '' : v>=0 ? 'pos' : 'neg';
+
+// ── History chart ────────────────────────────────
+function selectPeriod(period, btn) {
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadHistory(period);
+}
+
+function setHistoryMode(mode) {
+  historyMode = mode;
+  document.getElementById('btn-mode-value').className = mode==='value' ? 'mode-btn active' : 'mode-btn';
+  document.getElementById('btn-mode-pct').className   = mode==='pct'   ? 'mode-btn active' : 'mode-btn';
+  renderHistoryChart();
+}
+
+function renderHistoryChart() {
+  if (!historyData.length) return;
+  const isPct     = historyMode === 'pct';
+  const y         = historyData.map(d => isPct ? d.pnl_pct : d.value);
+  const lastVal   = y[y.length-1];
+  const isPositive = lastVal >= 0;
+
+  const lineColor = isPct
+    ? (isPositive ? '#22c55e' : '#ef4444')
+    : '#5c6cf9';
+  const fillColor = isPct
+    ? (isPositive ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)')
+    : 'rgba(92,108,249,0.06)';
+
+  document.getElementById('history-title').textContent = isPct
+    ? 'Performance du portefeuille (%)'
+    : 'Evolution du portefeuille (EUR)';
+
+  Plotly.react('chart-history', [{
+    type: 'scatter', mode: 'lines',
+    x: historyData.map(d => d.date),
+    y,
+    line: { color: lineColor, width: 1.5 },
+    fill: 'tozeroy', fillcolor: fillColor,
+    hovertemplate: isPct
+      ? '<b>%{x}</b><br>%{y:+.2f}%<extra></extra>'
+      : '<b>%{x}</b><br>%{y:,.0f} EUR<extra></extra>',
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { family: 'Geist', color: '#505050', size: 11.5 },
+    margin: { t: 8, r: 16, b: 36, l: 70 },
+    xaxis: { gridcolor: '#1a1a1a', zeroline: false, tickfont: { family: 'Geist', size: 11 } },
+    yaxis: {
+      gridcolor: '#1a1a1a',
+      zeroline: isPct,
+      zerolinecolor: '#333',
+      tickformat: isPct ? '.1f' : ',.0f',
+      ticksuffix: isPct ? '%' : '',
+      tickprefix: isPct ? '' : '',
+      tickfont: { family: 'JetBrains Mono', size: 11 },
+    },
+  }, { responsive: true, displayModeBar: false });
+}
+
+async function loadHistory(period) {
+  currentPeriod = period;
+  const el = document.getElementById('chart-history');
+  el.innerHTML = '<div class="chart-loading"><span class="spinner"></span> Calcul en cours...</div>';
+  try {
+    const res = await fetch(`/api/portfolio/history?period=${period}`);
+    historyData = await res.json();
+    if (!historyData.length) {
+      el.innerHTML = '<div class="chart-loading">Pas assez de donnees</div>';
+      return;
+    }
+    el.innerHTML = '';
+    renderHistoryChart();
+  } catch(e) {
+    el.innerHTML = `<div class="chart-loading" style="color:var(--red);">Erreur: ${e.message}</div>`;
+  }
+}
+
+// ── Init ─────────────────────────────────────────
+loadDashboard();
+loadHistory('2y');
+</script>
+{% endblock %}

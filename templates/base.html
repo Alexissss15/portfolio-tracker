@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Portfolio Tracker{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=10">
+</head>
+<body>
+
+<nav class="sidebar">
+
+  <!-- Logo -->
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+        <polyline points="16 7 22 7 22 13"/>
+      </svg>
+    </div>
+    <div class="sidebar-logo-text">
+      <div class="sidebar-logo-name">Portfolio</div>
+      <div class="sidebar-logo-sub">Multi-broker</div>
+    </div>
+  </div>
+
+  <!-- Navigation principale -->
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Principal</div>
+  </div>
+  <ul class="sidebar-nav">
+    <li>
+      <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+        Dashboard
+      </a>
+    </li>
+    <li>
+      <a href="/upload" class="nav-link {% if request.path == '/upload' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Importer CSV
+      </a>
+    </li>
+  </ul>
+
+  <!-- Analyse -->
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Analyse</div>
+  </div>
+  <ul class="sidebar-nav">
+    <li>
+      <a href="/analysis" class="nav-link {% if request.path == '/analysis' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 20h20"/><path d="M6 20V10l6-6 6 6v10"/><path d="M10 20v-6h4v6"/>
+        </svg>
+        Analyse
+      </a>
+    </li>
+    <li>
+      <a href="/earnings" class="nav-link {% if request.path == '/earnings' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        Earnings
+      </a>
+    </li>
+    <li>
+      <a href="/dividends" class="nav-link {% if request.path == '/dividends' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23"/>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+        Dividendes
+      </a>
+    </li>
+  </ul>
+
+  <!-- Footer: brokers -->
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-dot"></div>
+    <span style="flex:1;opacity:.5;">Local</span>
+    <img src="/static/img/brokers/ib.png" alt="IB" style="width:14px;height:14px;object-fit:contain;border-radius:2px;opacity:.6;">
+    <img src="/static/img/brokers/bd.png" alt="BD" style="width:14px;height:14px;object-fit:contain;border-radius:2px;opacity:.6;">
+    <img src="/static/img/brokers/tr.png" alt="TR" style="width:14px;height:14px;object-fit:contain;border-radius:2px;opacity:.6;">
+  </div>
+
+</nav>
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<script src="/static/js/main.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

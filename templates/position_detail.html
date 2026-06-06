@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+{% block title %}{{ symbol }} — Portfolio Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <a href="/" class="btn btn-secondary" style="padding:7px 12px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </a>
+    <div>
+      <h1 class="page-title" id="pos-title">{{ symbol }}</h1>
+      <p class="page-sub" id="pos-desc">Chargement…</p>
+    </div>
+    <span id="pos-badge-etf" class="hidden" style="font-size:10px;font-weight:700;background:rgba(245,158,11,0.12);color:var(--yellow);border:1px solid rgba(245,158,11,0.25);border-radius:4px;padding:3px 8px;">ETF</span>
+    <span id="pos-badge-type" class="hidden" style="font-size:10px;font-weight:700;background:rgba(16,185,129,0.08);color:var(--green);border:1px solid rgba(16,185,129,0.2);border-radius:4px;padding:3px 8px;"></span>
+    <span id="pos-sector" class="badge badge-purple" style="font-size:12px;"></span>
+    <span id="pos-broker-logo"></span>
+  </div>
+</div>
+
+<!-- P&L summary cards -->
+<div class="detail-grid" id="stats-grid">
+  <div class="detail-stat">
+    <div class="label">Cours actuel</div>
+    <div class="value" id="s-price">–</div>
+  </div>
+  <div class="detail-stat">
+    <div class="label">PRU (coût moyen)</div>
+    <div class="value" id="s-pru">–</div>
+  </div>
+  <div class="detail-stat">
+    <div class="label">Quantité</div>
+    <div class="value" id="s-qty">–</div>
+  </div>
+  <div class="detail-stat">
+    <div class="label">Valeur de marché</div>
+    <div class="value" id="s-mv">–</div>
+  </div>
+  <div class="detail-stat">
+    <div class="label">P&L non réalisé</div>
+    <div class="value" id="s-pnl">–</div>
+  </div>
+  <div class="detail-stat">
+    <div class="label">Performance</div>
+    <div class="value" id="s-pct">–</div>
+  </div>
+</div>
+
+<!-- ── STOCK section ─────────────────────────────────────────────────── -->
+<div id="section-stock">
+  <div class="ratio-grid">
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">P/E Ratio</div>
+      <div style="font-size:22px;font-weight:700;" id="r-pe">–</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">EV/EBITDA</div>
+      <div style="font-size:22px;font-weight:700;" id="r-ev">–</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">Marge nette</div>
+      <div style="font-size:22px;font-weight:700;" id="r-margin">–</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ETF section ───────────────────────────────────────────────────── -->
+<div id="section-etf" style="display:none;">
+  <!-- ETF KPI row -->
+  <div class="ratio-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">TER (frais annuels)</div>
+      <div style="font-size:22px;font-weight:700;" id="etf-ter">–</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:4px;">% prélevé par an</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">AUM (encours)</div>
+      <div style="font-size:22px;font-weight:700;" id="etf-aum">–</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:4px;">total investi dans ce fonds</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">Type / Perf. 1 an</div>
+      <div style="font-size:22px;font-weight:700;" id="etf-type">–</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:4px;" id="etf-return1y">–</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;">Note Morningstar</div>
+      <div style="font-size:22px;font-weight:700;" id="etf-rating">–</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:4px;" id="etf-sharpe">Sharpe –</div>
+    </div>
+  </div>
+
+  <!-- ETF data: holdings + charts -->
+  <div id="etf-data-section">
+    <div style="display:flex;align-items:center;gap:8px;margin:8px 0 12px;color:var(--text-3);font-size:12px;">
+      <span class="spinner"></span> Chargement des données ETF…
+    </div>
+  </div>
+</div>
+
+<!-- Price chart (common) -->
+<div class="chart-card" style="margin-bottom:24px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <div class="chart-title" style="margin-bottom:0;">Cours sur 1 an</div>
+    <div id="next-earnings" style="font-size:12px;color:var(--text-muted);"></div>
+  </div>
+  <div id="chart-price" style="height:300px;"></div>
+</div>
+
+<!-- Trade history -->
+<div class="card">
+  <div style="font-weight:600;margin-bottom:16px;">Historique des transactions</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Sens</th><th>Quantité</th><th>Prix</th>
+          <th>Produit</th><th>Commission</th><th>P&L réalisé</th>
+        </tr>
+      </thead>
+      <tbody id="trades-body">
+        <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px;">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Rapports & liens -->
+<div class="card" style="margin-top:24px;">
+  <div style="font-weight:600;margin-bottom:16px;">Liens utiles</div>
+  <div id="reports-links" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+</div>
+
+<!-- News -->
+<div class="card" style="margin-top:24px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <span style="font-weight:600;">Dernières actualités</span>
+    <button class="btn btn-secondary" onclick="loadNews()" style="padding:6px 12px;font-size:12px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      Actualiser
+    </button>
+  </div>
+  <div id="news-list">
+    <div style="text-align:center;color:var(--text-muted);padding:32px;">Chargement des news…</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const symbol = '{{ symbol }}';
+
+async function loadPosition() {
+  const res = await fetch(`/api/position/${symbol}`);
+  if (!res.ok) {
+    document.getElementById('pos-desc').textContent = 'Position introuvable.';
+    return;
+  }
+  const data = await res.json();
+  const p = data.position;
+
+  document.getElementById('pos-title').textContent = p.symbol;
+  document.getElementById('pos-desc').textContent  = p.description;
+
+  // Broker logo
+  const ACCOUNT_LOGO = { IB: '/static/img/brokers/ib.png', BD: '/static/img/brokers/bd.png', TR: '/static/img/brokers/tr.png' };
+  const ACCOUNT_LABEL = { IB: 'Interactive Brokers', BD: 'Bourse Direct', TR: 'Trade Republic' };
+  const ACCOUNT_COLOR = { IB: '#6366f1', BD: '#e63946', TR: '#00b386' };
+  if (p.account) {
+    const logoEl = document.getElementById('pos-broker-logo');
+    const logoSrc = ACCOUNT_LOGO[p.account];
+    const accentColor = ACCOUNT_COLOR[p.account] || '#6366f1';
+    if (logoSrc) {
+      logoEl.innerHTML = `<span title="${ACCOUNT_LABEL[p.account] || p.account}"
+        style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:${accentColor};
+               background:${accentColor}18;border:1px solid ${accentColor}30;
+               border-radius:6px;padding:3px 8px 3px 5px;">
+        <img src="${logoSrc}" alt="${p.account}"
+             style="width:16px;height:16px;object-fit:contain;border-radius:3px;">
+        ${ACCOUNT_LABEL[p.account] || p.account}
+      </span>`;
+    }
+  }
+
+  // Badges (use isEtf computed below — but we need it first, so compute early)
+  const _descLow0 = (p.description || '').toLowerCase();
+  const _isEtf0   = p.asset_class === 'ETF' || ['ucits','(acc)','(dist)','msci','world quality','amundi','lyxor','ishares','xtrackers','invesco','spdr','bnp easy','wisdomtree','etf'].some(h => _descLow0.includes(h));
+  if (_isEtf0) {
+    document.getElementById('pos-badge-etf').classList.remove('hidden');
+  }
+  if (p.etf_type) {
+    const b = document.getElementById('pos-badge-type');
+    b.textContent = p.etf_type;
+    b.classList.remove('hidden');
+  }
+  if (p.sector) {
+    document.getElementById('pos-sector').textContent = p.sector;
+  }
+
+  // Stats
+  document.getElementById('s-price').textContent = p.current_price ? p.current_price.toFixed(2) + ' ' + p.currency : '–';
+  document.getElementById('s-pru').textContent   = p.avg_cost ? p.avg_cost.toFixed(2) + ' ' + p.currency : '–';
+  document.getElementById('s-qty').textContent   = p.quantity;
+  document.getElementById('s-mv').textContent    = p.market_value ? fmtCur(p.market_value, p.currency) : '–';
+
+  const pnlEl = document.getElementById('s-pnl');
+  pnlEl.textContent = p.unrealized_pnl != null ? fmtPnlCur(p.unrealized_pnl, p.currency) : '–';
+  pnlEl.className = 'value ' + pnlClass(p.unrealized_pnl);
+
+  const pctEl = document.getElementById('s-pct');
+  pctEl.textContent = p.unrealized_pnl_pct != null ? fmtPct(p.unrealized_pnl_pct) : '–';
+  pctEl.className = 'value ' + pnlClass(p.unrealized_pnl_pct);
+
+  // ── ETF detection: from asset_class OR from description name hints ──
+  const ETF_HINTS = ['ucits','(acc)','(dist)',' acc ',' dist ','msci','s&p 500','stoxx','cac 40',
+    'index fund','world quality','amundi','lyxor','ishares','xtrackers','vanguard etf',
+    'invesco','spdr','bnp easy','wisdomtree','etf'];
+  const descLow = (p.description || '').toLowerCase();
+  const isEtf = p.asset_class === 'ETF' || ETF_HINTS.some(h => descLow.includes(h));
+  if (isEtf) { p.asset_class = 'ETF'; }
+
+  if (isEtf) {
+    document.getElementById('section-stock').style.display = 'none';
+    document.getElementById('section-etf').style.display   = '';
+    // ETF KPIs (from position — will be updated with Morningstar data after fetch)
+    document.getElementById('etf-ter').textContent  = p.ter  != null ? p.ter.toFixed(2) + '%' : '…';
+    document.getElementById('etf-aum').textContent  = p.aum  != null ? fmtAum(p.aum)          : '…';
+    document.getElementById('etf-type').textContent = p.etf_type || '…';
+    document.getElementById('etf-rating').textContent = '…';
+    // Fetch live ETF data (holdings, sector/geo charts)
+    loadEtfData(p);
+  } else {
+    document.getElementById('section-stock').style.display = '';
+    document.getElementById('section-etf').style.display   = 'none';
+    document.getElementById('r-pe').textContent     = p.pe_ratio     != null ? p.pe_ratio.toFixed(1) + 'x' : 'N/A';
+    document.getElementById('r-ev').textContent     = p.ev_ebitda    != null ? p.ev_ebitda.toFixed(1) + 'x' : 'N/A';
+    document.getElementById('r-margin').textContent = p.profit_margin != null ? p.profit_margin.toFixed(1) + '%' : 'N/A';
+    if (p.next_earnings) {
+      document.getElementById('next-earnings').textContent = '📅 Prochain earnings : ' + p.next_earnings;
+    }
+  }
+
+  renderPriceChart(data.history, p.avg_cost);
+  renderTrades(data.trades);
+
+  const yfSym = p.currency === 'CAD' ? p.symbol + '.TO'
+              : p.currency === 'GBP' ? p.symbol + '.L'
+              : p.symbol;
+  renderReports(p.symbol, yfSym, p.ir_website, p.asset_class === 'ETF');
+}
+
+async function loadEtfData(p) {
+  const sec = document.getElementById('etf-data-section');
+  try {
+    const res  = await fetch(`/api/etf/${symbol}`);
+    const data = await res.json();
+
+    const hasHoldings = data.holdings?.length > 0;
+    const hasSector   = data.sector_weights?.length > 0;
+    const hasCountry  = data.country_weights?.length > 0;
+    const hasRegion   = data.region_weights?.length > 0;
+
+    if (!hasHoldings && !hasSector && !hasCountry && !hasRegion) {
+      sec.innerHTML = `<div style="color:var(--text-3);font-size:12.5px;padding:4px 0;">Données de composition non disponibles pour cet ETF (source : ${data.source || 'inconnue'}).</div>`;
+      return;
+    }
+
+    // ── Update KPIs with Morningstar data ──────────────────────────────
+    if (data.ter != null) {
+      document.getElementById('etf-ter').textContent = data.ter.toFixed(2) + '%';
+    }
+    if (data.aum_eur != null) {
+      document.getElementById('etf-aum').textContent = fmtAum(data.aum_eur);
+    }
+    if (data.return_1y != null || data.morningstar_rating) {
+      // 1Y return under Type
+      const r1y = data.return_1y;
+      if (r1y != null) {
+        const r1yEl = document.getElementById('etf-return1y');
+        r1yEl.textContent = (r1y >= 0 ? '+' : '') + r1y.toFixed(1) + '% (1 an)';
+        r1yEl.style.color = r1y >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+    }
+    if (data.morningstar_rating) {
+      document.getElementById('etf-rating').textContent = data.morningstar_rating;
+    }
+    if (data.sharpe_3y != null) {
+      document.getElementById('etf-sharpe').textContent = `Sharpe 3Y : ${data.sharpe_3y.toFixed(2)}`;
+    }
+
+    // Source badge
+    const srcColor = data.source === 'morningstar' ? 'var(--accent-2)' : 'var(--text-3)';
+    const srcLabel = data.source === 'morningstar' ? '⭐ Morningstar' : data.source === 'yfinance' ? 'Yahoo Finance' : '?';
+    const dateLabel = data.as_of_date ? ` · données au ${data.as_of_date}` : '';
+
+    sec.innerHTML = `
+      <div style="font-size:11px;color:${srcColor};margin-bottom:14px;font-weight:600;">${srcLabel}${dateLabel}</div>
+      ${data.description_long ? `<div style="font-size:12.5px;color:var(--text-3);line-height:1.7;margin-bottom:18px;border-left:2px solid var(--accent-ring);padding-left:12px;">${data.description_long}</div>` : ''}
+      <div style="display:grid;grid-template-columns:${hasSector && (hasCountry||hasRegion) ? '1fr 1fr' : '1fr'};gap:16px;margin-bottom:16px;">
+        ${hasSector ? `<div class="chart-card"><div class="chart-title">Répartition sectorielle</div><div id="etf-chart-sector" style="height:${data.sector_weights.length*30+50}px;min-height:220px;"></div></div>` : ''}
+        ${hasCountry ? `<div class="chart-card"><div class="chart-title">Exposition par pays (top 10)</div><div id="etf-chart-country" style="height:${Math.min(data.country_weights.length,10)*30+50}px;min-height:220px;"></div></div>` : (hasRegion ? `<div class="chart-card"><div class="chart-title">Exposition régionale</div><div id="etf-chart-region" style="height:${data.region_weights.length*30+50}px;min-height:220px;"></div></div>` : '')}
+      </div>
+      ${hasHoldings ? `
+      <div class="card">
+        <div style="font-weight:600;font-size:13px;margin-bottom:14px;">Top ${data.holdings.length} positions</div>
+        <div id="etf-holdings-list"></div>
+      </div>` : ''}
+    `;
+
+    if (hasSector)  renderEtfBarChart('etf-chart-sector',  data.sector_weights,  'sector',  '#6366f1');
+    if (hasCountry) renderEtfBarChart('etf-chart-country', data.country_weights.slice(0,10), 'country', '#f59e0b');
+    else if (hasRegion) renderEtfBarChart('etf-chart-region', data.region_weights, 'region', '#f59e0b');
+    if (hasHoldings) renderEtfHoldings(data.holdings);
+
+  } catch(e) {
+    sec.innerHTML = `<div style="color:var(--neg);font-size:12px;">Erreur chargement données ETF : ${e.message}</div>`;
+  }
+}
+
+function renderEtfBarChart(elId, items, key, color) {
+  const sorted = [...items].sort((a,b) => a.weight - b.weight); // ascending for h-bar
+  const total  = items.reduce((s,x) => s + x.weight, 0);
+  const COLORS = ['#6366f1','#f59e0b','#22c55e','#ec4899','#06b6d4','#8b5cf6','#f97316','#84cc16','#a78bfa','#34d399','#60a5fa','#fb923c'];
+  Plotly.newPlot(elId, [{
+    type: 'bar',
+    orientation: 'h',
+    x: sorted.map(s => s.weight),
+    y: sorted.map(s => s[key]),
+    text: sorted.map(s => s.weight.toFixed(1) + '%'),
+    textposition: 'outside',
+    cliponaxis: false,
+    marker: { color: sorted.map((_,i) => COLORS[i % COLORS.length]) },
+    hovertemplate: '<b>%{y}</b><br>%{x:.2f}%<extra></extra>',
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { color: '#8b97b0', size: 11.5 },
+    margin: { t: 6, r: 50, b: 20, l: 130 },
+    xaxis: { gridcolor: '#111929', zeroline: false, showticklabels: false, range: [0, Math.max(...sorted.map(s=>s.weight))*1.35] },
+    yaxis: { gridcolor: 'transparent', automargin: true, tickfont: { size: 11 } },
+    bargap: 0.28,
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderEtfHoldings(holdings) {
+  const max = Math.max(...holdings.map(h => h.weight));
+  document.getElementById('etf-holdings-list').innerHTML = holdings.map((h, i) => `
+    <div style="display:grid;grid-template-columns:24px 1fr auto 60px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span style="font-size:11px;font-weight:700;color:var(--text-3);text-align:right;">${i+1}</span>
+      <div>
+        <div style="font-size:13px;font-weight:500;color:var(--text-1);">${h.name}</div>
+        <div style="height:3px;border-radius:2px;background:var(--bg-raised);margin-top:5px;overflow:hidden;">
+          <div style="height:100%;width:${(h.weight/max*100).toFixed(1)}%;background:var(--accent);border-radius:2px;"></div>
+        </div>
+      </div>
+      <span style="font-size:11px;color:var(--text-3);">${h.country || ''}</span>
+      <span style="font-size:13px;font-weight:600;color:var(--text-2);text-align:right;">${h.weight.toFixed(2)}%</span>
+    </div>
+  `).join('');
+}
+
+function renderPriceChart(history, pru) {
+  if (!history.length) {
+    document.getElementById('chart-price').innerHTML =
+      '<p style="color:var(--text-muted);text-align:center;padding:60px 0;">Pas de données de cours disponibles.</p>';
+    return;
+  }
+  const traces = [{
+    type: 'scatter', mode: 'lines',
+    x: history.map(h => h.date),
+    y: history.map(h => h.close),
+    name: 'Cours',
+    line: { color: '#6366f1', width: 2 },
+    fill: 'tozeroy', fillcolor: 'rgba(99,102,241,0.08)',
+    hovertemplate: '%{x}<br><b>%{y:.2f}</b><extra></extra>',
+  }];
+  if (pru) {
+    traces.push({
+      type: 'scatter', mode: 'lines',
+      x: [history[0].date, history[history.length-1].date],
+      y: [pru, pru],
+      name: 'PRU',
+      line: { color: '#f59e0b', width: 1.5, dash: 'dash' },
+      hovertemplate: 'PRU: %{y:.2f}<extra></extra>',
+    });
+  }
+  Plotly.newPlot('chart-price', traces, {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { color: '#8892a4', size: 12 },
+    margin: { t: 10, r: 20, b: 40, l: 60 },
+    xaxis: { gridcolor: '#2e3250', showgrid: false },
+    yaxis: { gridcolor: '#2e3250' },
+    legend: { font: { color: '#e2e8f0' }, bgcolor: 'transparent' },
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderTrades(trades) {
+  const tbody = document.getElementById('trades-body');
+  if (!trades.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px;">Aucune transaction enregistrée.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = trades.map(t => {
+    const side = t.quantity >= 0
+      ? '<span class="badge badge-green">ACHAT</span>'
+      : '<span class="badge badge-red">VENTE</span>';
+    return `
+      <tr>
+        <td>${t.date_time?.slice(0,10) || '–'}</td>
+        <td>${side}</td>
+        <td>${Math.abs(t.quantity)}</td>
+        <td>${t.price?.toFixed(2) || '–'}</td>
+        <td>${t.proceeds ? fmtCur(t.proceeds, t.currency) : '–'}</td>
+        <td>${t.commission ? t.commission.toFixed(2) : '–'}</td>
+        <td class="${pnlClass(t.realized_pnl)}">${t.realized_pnl ? fmtPnlCur(t.realized_pnl, t.currency) : '–'}</td>
+      </tr>`;
+  }).join('');
+}
+
+function renderReports(sym, yfSym, irWebsite, isEtf) {
+  const links = [
+    { label: "Yahoo Finance", url: `https://finance.yahoo.com/quote/${yfSym}` },
+  ];
+  if (isEtf) {
+    links.push({ label: "Composition ETF", url: `https://finance.yahoo.com/quote/${yfSym}/holdings` });
+    links.push({ label: "JustETF", url: `https://www.justetf.com/fr/search.html?search=ETFS&query=${encodeURIComponent(sym)}` });
+  } else {
+    links.push({ label: "Financials", url: `https://finance.yahoo.com/quote/${yfSym}/financials` });
+  }
+  if (irWebsite) {
+    links.push({ label: "Investor Relations", url: irWebsite });
+  }
+  document.getElementById('reports-links').innerHTML = links.map(l => `
+    <a href="${l.url}" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size:12px;padding:7px 14px;">${l.label}</a>
+  `).join('');
+}
+
+async function loadNews() {
+  const res  = await fetch(`/api/news/${symbol}`);
+  const news = await res.json();
+  const el   = document.getElementById('news-list');
+  if (!news.length) {
+    el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Aucune actualité trouvée.</div>';
+    return;
+  }
+  el.innerHTML = news.map(n => `
+    <a href="${n.url}" target="_blank" rel="noopener"
+       style="display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit;transition:opacity .15s;"
+       onmouseover="this.style.opacity='.75'" onmouseout="this.style.opacity='1'">
+      ${n.thumbnail ? `<img src="${n.thumbnail}" style="width:72px;height:52px;object-fit:cover;border-radius:6px;flex-shrink:0;" onerror="this.style.display='none'">` : ''}
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13.5px;font-weight:500;line-height:1.4;margin-bottom:4px;">${n.title}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${n.source} &nbsp;·&nbsp; ${n.published}</div>
+      </div>
+    </a>
+  `).join('');
+}
+
+// ── Formatters ──────────────────────────────────────────────────────────────
+function fmtCur(v, ccy='EUR') {
+  if (v == null) return '–';
+  return new Intl.NumberFormat('fr-FR', { style:'currency', currency: ccy || 'EUR', maximumFractionDigits:0 }).format(v);
+}
+function fmtPnlCur(v, ccy='EUR') {
+  return (v >= 0 ? '+' : '') + fmtCur(v, ccy);
+}
+function fmtPct(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+function fmtAum(v) {
+  if (v >= 1e9) return (v/1e9).toFixed(1) + ' Md€';
+  if (v >= 1e6) return (v/1e6).toFixed(0) + ' M€';
+  return v.toLocaleString('fr-FR') + ' €';
+}
+const pnlClass = v => v == null ? '' : v >= 0 ? 'pos' : 'neg';
+
+loadPosition();
+loadNews();
+</script>
+{% endblock %}

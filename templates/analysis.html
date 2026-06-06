@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Analyse — Portfolio Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Analyse du portefeuille</h1>
+    <p class="page-sub">Diagnostics · Risques · Opportunités</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span id="refresh-msg" class="hidden" style="font-size:12px;color:var(--text-3);">Mise à jour en cours (~30s)…</span>
+    <button id="btn-refresh" class="btn btn-secondary" onclick="doRefresh()">
+      <svg id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      Actualiser
+    </button>
+  </div>
+</div>
+
+<!-- Score + KPIs -->
+<div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:18px;">
+
+  <!-- Score card -->
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px 16px;">
+    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);margin-bottom:4px;">Score global</div>
+    <div id="score-circle" style="width:96px;height:96px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(var(--accent) 0% 0%, var(--bg-raised) 0% 100%);position:relative;">
+      <div style="position:absolute;inset:8px;border-radius:50%;background:var(--bg-surface);display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <div id="score-letter" style="font-size:28px;font-weight:800;letter-spacing:-0.04em;line-height:1;">–</div>
+        <div id="score-num" style="font-size:11px;color:var(--text-3);margin-top:1px;">–/100</div>
+      </div>
+    </div>
+    <div id="score-label" style="font-size:12px;font-weight:600;color:var(--text-2);">–</div>
+  </div>
+
+  <!-- KPI row -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin:0;align-content:start;">
+    <div class="kpi-card">
+      <div class="kpi-label">Valeur totale</div>
+      <div class="kpi-value" id="kpi-value">–</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">P&amp;L latent</div>
+      <div class="kpi-value" id="kpi-pnl">–</div>
+      <div class="kpi-sub" id="kpi-pnl-pct"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">P/E moyen pondéré</div>
+      <div class="kpi-value" id="kpi-pe">–</div>
+      <div class="kpi-sub">vs S&P 500 ~21x</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Rendement dividende</div>
+      <div class="kpi-value" id="kpi-yield">–</div>
+      <div class="kpi-sub" id="kpi-yield-sub"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Insights -->
+<div class="card" style="margin-bottom:18px;">
+  <div style="font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;color:var(--accent-2);">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    Insights analyste
+  </div>
+  <div id="insights-list" style="display:flex;flex-direction:column;gap:8px;">
+    <div style="color:var(--text-3);padding:12px;text-align:center;">Chargement…</div>
+  </div>
+</div>
+
+<!-- Charts row: sector / geo / currency -->
+<div class="charts-grid" style="margin-bottom:18px;">
+  <div class="chart-card">
+    <div class="chart-title">Répartition sectorielle</div>
+    <div id="chart-sector" style="height:220px;"></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Répartition géographique</div>
+    <div id="chart-geo" style="height:220px;"></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Exposition devises</div>
+    <div id="chart-fx" style="height:220px;"></div>
+  </div>
+</div>
+
+<!-- Performance attribution -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+  <div class="card">
+    <div style="font-size:12px;font-weight:600;color:var(--green);margin-bottom:14px;display:flex;align-items:center;gap:6px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+      Meilleures performances
+    </div>
+    <div id="best-list"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:12px;font-weight:600;color:var(--red);margin-bottom:14px;display:flex;align-items:center;gap:6px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px;"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+      Moins bonnes performances
+    </div>
+    <div id="worst-list"></div>
+  </div>
+</div>
+
+<!-- Full holdings table with contribution -->
+<div class="card">
+  <div style="font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
+    <span>Analyse position par position</span>
+    <span id="holdings-stats" style="font-size:11px;color:var(--text-3);font-weight:400;"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Symbole</th>
+          <th>Secteur</th>
+          <th>Poids</th>
+          <th style="text-align:right;">P&amp;L %</th>
+          <th style="text-align:right;">P&amp;L (€)</th>
+          <th style="text-align:right;">Contribution</th>
+          <th style="text-align:right;">P/E</th>
+          <th style="text-align:right;">Marge nette</th>
+        </tr>
+      </thead>
+      <tbody id="holdings-body"></tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PIE_COLORS = ['#6366f1','#818cf8','#a5b4fc','#10b981','#34d399','#6ee7b7','#f59e0b','#fbbf24','#f43f5e','#fb7185'];
+const fmtEur  = v => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:0}).format(v);
+const fmtPct  = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+const fmtNum  = v => v == null ? '–' : v.toFixed(1) + 'x';
+
+async function load() {
+  const res  = await fetch('/api/analysis');
+  const data = await res.json();
+  if (data.error) return;
+
+  // Score
+  const scoreColor = data.grade.color === 'green' ? 'var(--green)' : data.grade.color === 'yellow' ? 'var(--yellow)' : 'var(--red)';
+  const scoreAngle = Math.round(data.score / 100 * 360);
+  document.getElementById('score-circle').style.background =
+    `conic-gradient(${scoreColor} 0deg ${scoreAngle}deg, var(--bg-raised) ${scoreAngle}deg 360deg)`;
+  document.getElementById('score-letter').textContent = data.grade.letter;
+  document.getElementById('score-letter').style.color = scoreColor;
+  document.getElementById('score-num').textContent = data.score + '/100';
+  document.getElementById('score-label').textContent = data.grade.label;
+
+  // KPIs
+  document.getElementById('kpi-value').textContent = fmtEur(data.total_value_eur);
+  const pnlEl = document.getElementById('kpi-pnl');
+  pnlEl.textContent = fmtEur(data.total_pnl_eur);
+  pnlEl.className = 'kpi-value ' + (data.total_pnl_eur >= 0 ? 'pos' : 'neg');
+  document.getElementById('kpi-pnl-pct').textContent = fmtPct(data.total_pnl_pct);
+  document.getElementById('kpi-pnl-pct').className = 'kpi-sub ' + (data.total_pnl_pct >= 0 ? 'pos' : 'neg');
+  document.getElementById('kpi-pe').textContent = data.avg_pe ? data.avg_pe + 'x' : '–';
+  document.getElementById('kpi-yield').textContent = data.div_yield.toFixed(2) + '%';
+  document.getElementById('kpi-yield-sub').textContent = '~' + fmtEur(data.annual_div_eur) + '/an';
+
+  // Insights
+  const typeIcon = {
+    warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    info:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+    success: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+  };
+  const typeCls = { warning: 'alert-warning', info: 'alert-info', success: 'alert-success' };
+  document.getElementById('insights-list').innerHTML = data.insights.map(ins => `
+    <div class="alert ${typeCls[ins.type] || 'alert-warning'}" style="flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;">
+      <div style="display:flex;align-items:center;gap:8px;width:100%;">
+        ${typeIcon[ins.type] || ''}
+        <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.7;">${ins.category}</span>
+        <span style="font-size:13px;font-weight:600;">${ins.title}</span>
+      </div>
+      <div style="font-size:12px;opacity:.75;padding-left:22px;line-height:1.5;">${ins.detail}</div>
+    </div>
+  `).join('');
+
+  // Charts — donut style
+  const donutLayout = (title) => ({
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+    showlegend: true,
+    legend: { font:{ color:'#8b97b0', size:11 }, bgcolor:'transparent', orientation:'v', x:1, y:0.5 },
+    margin: { t:8, r:0, b:8, l:0 },
+    font: { color:'#8b97b0' },
+  });
+
+  const donutTrace = (labels, values) => ({
+    type:'pie', hole:0.55, labels, values,
+    marker:{ colors: PIE_COLORS, line:{ color:'rgba(0,0,0,0)', width:1 } },
+    textinfo:'none',
+    hovertemplate:'<b>%{label}</b><br>%{value:.1f}%<extra></extra>',
+  });
+
+  const plotCfg = { responsive:true, displayModeBar:false };
+
+  Plotly.newPlot('chart-sector',
+    [donutTrace(data.sector_breakdown.map(s=>s.sector), data.sector_breakdown.map(s=>s.weight))],
+    donutLayout(), plotCfg);
+
+  const REGION_COLORS = {
+    'Amérique du Nord': '#6366f1',
+    'Europe':           '#22c55e',
+    'Asie-Pacifique':   '#f59e0b',
+    'Marchés émergents':'#06b6d4',
+    'Autres':           '#94a3b8',
+  };
+  const geoLabels = data.geo_breakdown.map(g=>g.region);
+  const geoColors = geoLabels.map(r => REGION_COLORS[r] || '#94a3b8');
+  Plotly.newPlot('chart-geo',
+    [{ ...donutTrace(geoLabels, data.geo_breakdown.map(g=>g.weight)),
+       marker: { colors: geoColors, line:{ color:'rgba(0,0,0,0)', width:1 } } }],
+    donutLayout(), plotCfg);
+
+  Plotly.newPlot('chart-fx',
+    [donutTrace(data.fx_breakdown.map(f=>f.currency), data.fx_breakdown.map(f=>f.weight))],
+    donutLayout(), plotCfg);
+
+  // Best / worst performers
+  const perfRow = (h, isGood) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
+      <div style="width:40px;height:40px;border-radius:8px;background:${isGood?'var(--green-bg)':'var(--red-bg)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="font-size:11px;font-weight:800;color:${isGood?'var(--green)':'var(--red)'};">${h.symbol.slice(0,4)}</span>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;color:var(--text-1);">${h.symbol}</div>
+        <div style="font-size:11px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${h.description}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:14px;font-weight:700;color:${h.pnl_pct>=0?'var(--green)':'var(--red)'};">${fmtPct(h.pnl_pct)}</div>
+        <div style="font-size:11px;color:var(--text-3);">${h.pnl_eur>=0?'+':''}${fmtEur(h.pnl_eur)}</div>
+      </div>
+    </div>`;
+
+  document.getElementById('best-list').innerHTML  = data.best_performers.map(h => perfRow(h, true)).join('');
+  document.getElementById('worst-list').innerHTML = data.worst_performers.map(h => perfRow(h, false)).join('');
+
+  // Holdings table
+  document.getElementById('holdings-stats').textContent =
+    `${data.n_positions} positions · HHI ${data.hhi} · N effectif : ${data.effective_n}`;
+
+  document.getElementById('holdings-body').innerHTML = data.holdings.map(h => {
+    const barW = Math.min(h.weight * 2.5, 100);
+    const pnlCls = h.pnl_pct >= 0 ? 'pos' : 'neg';
+    const margin = h.profit_margin != null ? (h.profit_margin*100).toFixed(1)+'%' : '–';
+    return `
+      <tr onclick="location.href='/position/${h.symbol}'" style="cursor:pointer;">
+        <td>
+          <div style="font-weight:700;color:var(--text-1);font-size:13px;">${h.symbol}</div>
+          <div style="font-size:11px;color:var(--text-3);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${h.description}</div>
+        </td>
+        <td style="color:var(--text-3);font-size:12px;">${h.sector}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="width:60px;height:4px;border-radius:2px;background:var(--bg-raised);overflow:hidden;">
+              <div style="width:${barW}%;height:100%;background:var(--accent);border-radius:2px;"></div>
+            </div>
+            <span style="font-size:12px;font-weight:600;color:var(--text-2);">${h.weight}%</span>
+          </div>
+        </td>
+        <td class="${pnlCls}" style="text-align:right;font-weight:600;">${fmtPct(h.pnl_pct)}</td>
+        <td class="${pnlCls}" style="text-align:right;">${h.pnl_eur>=0?'+':''}${fmtEur(h.pnl_eur)}</td>
+        <td style="text-align:right;color:${h.pnl_contribution>=0?'var(--green)':'var(--red)'};font-size:12px;">${h.pnl_contribution>=0?'+':''}${h.pnl_contribution}%</td>
+        <td style="text-align:right;color:var(--text-2);">${fmtNum(h.pe_ratio)}</td>
+        <td style="text-align:right;color:var(--text-2);">${margin}</td>
+      </tr>`;
+  }).join('');
+}
+
+// Add missing .alert-info style
+document.head.insertAdjacentHTML('beforeend',`<style>
+  .alert-info { background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.2); color: #a5b4fc; }
+</style>`);
+
+async function doRefresh() {
+  const btn  = document.getElementById('btn-refresh');
+  const icon = document.getElementById('refresh-icon');
+  const msg  = document.getElementById('refresh-msg');
+  btn.disabled = true;
+  msg.classList.remove('hidden');
+  icon.style.animation = 'spin .7s linear infinite';
+  try {
+    await fetch('/api/refresh', { method: 'POST' });
+    await load();
+  } finally {
+    btn.disabled = false;
+    msg.classList.add('hidden');
+    icon.style.animation = '';
+  }
+}
+
+load();
+</script>
+{% endblock %}

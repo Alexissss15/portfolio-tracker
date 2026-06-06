@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Dividendes — Portfolio Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dividendes</h1>
+    <p class="page-sub">Historique et prévisions de dividendes</p>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px;">
+  <div class="card kpi-card">
+    <div class="kpi-label">Total reçu (€)</div>
+    <div class="kpi-value pos" id="kpi-received">–</div>
+    <div class="kpi-sub" id="kpi-received-sub">depuis le début</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">Prochains paiements estimés</div>
+    <div class="kpi-value" id="kpi-next">–</div>
+    <div class="kpi-sub" id="kpi-next-sub">–</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">Revenu annuel estimé</div>
+    <div class="kpi-value" id="kpi-annual">–</div>
+    <div class="kpi-sub">basé sur les 12 derniers mois</div>
+  </div>
+</div>
+
+<!-- Chart + filtre période -->
+<div class="card" style="margin-bottom:24px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+    <div class="chart-title" style="margin:0;">Dividendes reçus par mois (€)</div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span style="font-size:12px;color:var(--text-3);">Période :</span>
+      <select id="period-filter" onchange="applyPeriod()">
+        <option value="all">Tout</option>
+        <option value="2026">2026</option>
+        <option value="2025">2025</option>
+        <option value="2024">2024</option>
+        <option value="2023">2023</option>
+      </select>
+    </div>
+  </div>
+  <div id="chart-dividends" style="height:220px;"></div>
+</div>
+
+<!-- Upcoming -->
+<div class="card" style="margin-bottom:24px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <span style="font-weight:600;">Prochains dividendes</span>
+    <span id="upcoming-total" style="font-size:13px;font-weight:600;color:var(--green);">–</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Symbole</th>
+          <th>Société</th>
+          <th>Date détachement</th>
+          <th>Div. / action</th>
+          <th>Quantité</th>
+          <th>Prochain paiement est.</th>
+          <th>Annuel est.</th>
+        </tr>
+      </thead>
+      <tbody id="upcoming-body">
+        <tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:32px;">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- History -->
+<div class="card">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <span style="font-weight:600;">Historique des dividendes reçus</span>
+    <span id="history-total" style="font-size:13px;font-weight:600;color:var(--green);">–</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Symbole</th>
+          <th>Div. / action</th>
+          <th>Quantité</th>
+          <th>Montant brut</th>
+          <th>Montant brut (€)</th>
+        </tr>
+      </thead>
+      <tbody id="history-body">
+        <tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:32px;">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allData = null;
+
+async function loadDividends() {
+  const res = await fetch('/api/dividends');
+  allData = await res.json();
+
+  // Populate year filter dynamically
+  const years = [...new Set(allData.received.map(r => r.date.slice(0,4)))].sort().reverse();
+  const sel = document.getElementById('period-filter');
+  sel.innerHTML = '<option value="all">Tout</option>';
+  years.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    sel.appendChild(opt);
+  });
+
+  applyPeriod();
+}
+
+function applyPeriod() {
+  const period = document.getElementById('period-filter').value;
+  const received = period === 'all'
+    ? allData.received
+    : allData.received.filter(r => r.date.startsWith(period));
+
+  const monthly = period === 'all'
+    ? allData.monthly
+    : allData.monthly.filter(m => m.month.startsWith(period));
+
+  // KPIs
+  const totalReceived = received.reduce((s, r) => s + r.gross_eur, 0);
+  document.getElementById('kpi-received').textContent = fmtEur(totalReceived);
+  document.getElementById('kpi-received-sub').textContent =
+    period === 'all' ? 'depuis le début' : `en ${period}`;
+
+  document.getElementById('kpi-next').textContent = fmtEur(allData.total_upcoming_eur);
+  document.getElementById('kpi-next-sub').textContent =
+    `${allData.upcoming.length} position(s) avec détachement à venir`;
+
+  document.getElementById('kpi-annual').textContent = fmtEur(allData.est_annual_eur);
+
+  // Chart
+  renderChart(monthly);
+
+  // Upcoming table (pas filtré par période)
+  renderUpcoming(allData.upcoming);
+
+  // History table
+  renderHistory(received);
+}
+
+function renderChart(monthly) {
+  if (!monthly.length) {
+    document.getElementById('chart-dividends').innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3);">Aucun dividende sur cette période</div>';
+    return;
+  }
+  Plotly.react('chart-dividends', [{
+    type: 'bar',
+    x: monthly.map(m => m.month),
+    y: monthly.map(m => m.value),
+    marker: { color: '#22c55e' },
+    hovertemplate: '%{x}<br><b>%{y:,.2f} €</b><extra></extra>',
+  }], {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { color: '#8b97b0', size: 12 },
+    margin: { t: 10, r: 20, b: 50, l: 60 },
+    xaxis: { gridcolor: '#111929' },
+    yaxis: { gridcolor: '#111929', ticksuffix: ' €' },
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderUpcoming(upcoming) {
+  const total = upcoming.reduce((s, u) => s + u.est_next_eur, 0);
+  document.getElementById('upcoming-total').textContent = total ? `Total estimé : ${fmtEur(total)}` : '';
+
+  const body = document.getElementById('upcoming-body');
+  if (!upcoming.length) {
+    body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:32px;">Aucun dividende à venir — certaines positions ne versent pas de dividendes.</td></tr>';
+    return;
+  }
+  body.innerHTML = upcoming.map(u => `
+    <tr onclick="location.href='/position/${u.symbol}'" style="cursor:pointer;">
+      <td class="symbol-cell">${u.symbol}</td>
+      <td class="name-cell">${u.description}</td>
+      <td>${fmtDate(u.ex_date)}</td>
+      <td>${u.last_amount.toFixed(4)} ${u.currency} <span style="color:var(--text-3);font-size:11px;">(${u.frequency})</span></td>
+      <td>${u.qty}</td>
+      <td class="pos"><strong>${fmtEur(u.est_next_eur)}</strong></td>
+      <td style="color:var(--text-3);">${fmtEur(u.est_annual_eur)}</td>
+    </tr>
+  `).join('');
+}
+
+function renderHistory(received) {
+  const total = received.reduce((s, r) => s + r.gross_eur, 0);
+  document.getElementById('history-total').textContent = total ? `Total : ${fmtEur(total)}` : '';
+
+  const body = document.getElementById('history-body');
+  if (!received.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:32px;">Aucun dividende sur cette période.</td></tr>';
+    return;
+  }
+  body.innerHTML = received.map(r => `
+    <tr>
+      <td style="color:var(--text-3);">${fmtDate(r.date)}</td>
+      <td class="symbol-cell">${r.symbol}</td>
+      <td>${r.amount.toFixed(4)} ${r.currency}</td>
+      <td>${r.qty}</td>
+      <td class="pos">+${r.gross.toFixed(2)} ${r.currency}</td>
+      <td class="pos"><strong>+${fmtEur(r.gross_eur)}</strong></td>
+    </tr>
+  `).join('');
+}
+
+const fmtEur  = v => v == null ? '–' : new Intl.NumberFormat('fr-FR', { style:'currency', currency:'EUR', minimumFractionDigits:2 }).format(v);
+const fmtDate = s => s ? new Date(s).toLocaleDateString('fr-FR', {day:'2-digit', month:'short', year:'numeric'}) : '–';
+
+loadDividends();
+</script>
+{% endblock %}

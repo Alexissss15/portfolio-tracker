@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Earnings — Portfolio Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Calendrier Earnings</h1>
+    <p class="page-sub">Prochaines publications de résultats pour tes positions</p>
+  </div>
+  <button class="btn btn-secondary" onclick="loadEarnings()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+    </svg>
+    Rafraîchir
+  </button>
+</div>
+
+<div id="alert-box" class="hidden"></div>
+
+<!-- Timeline -->
+<div id="earnings-container">
+  <div style="text-align:center;color:var(--text-muted);padding:60px;">Chargement…</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadEarnings() {
+  const res = await fetch('/api/earnings');
+  const events = await res.json();
+
+  const container = document.getElementById('earnings-container');
+
+  if (!events.length) {
+    container.innerHTML = `
+      <div class="card" style="text-align:center;padding:60px;color:var(--text-muted);">
+        Aucune date d'earnings disponible.<br>
+        <span style="font-size:12px;margin-top:8px;display:block;">
+          Clique "Actualiser les cours" sur le dashboard d'abord.
+        </span>
+      </div>`;
+    return;
+  }
+
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  // Group by month
+  const byMonth = {};
+  events.forEach(e => {
+    const d = new Date(e.date);
+    const key = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    if (!byMonth[key]) byMonth[key] = [];
+    byMonth[key].push(e);
+  });
+
+  container.innerHTML = Object.entries(byMonth).map(([month, items]) => `
+    <div style="margin-bottom:28px;">
+      <div style="font-size:13px;font-weight:600;color:var(--text-muted);
+                  text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;">
+        ${month}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${items.map(e => {
+          const d = new Date(e.date);
+          const isPast = d < today;
+          const isToday = d.toDateString() === today.toDateString();
+          const isSoon = !isPast && (d - today) / 86400000 <= 7;
+
+          let badge = '';
+          if (isToday) badge = '<span class="badge badge-purple" style="margin-left:8px;">Aujourd\'hui</span>';
+          else if (isSoon) badge = '<span class="badge badge-green" style="margin-left:8px;">Cette semaine</span>';
+          else if (isPast) badge = '<span class="badge" style="margin-left:8px;background:#ffffff10;color:var(--text-muted);">Passé</span>';
+
+          return `
+            <div class="card" style="display:flex;align-items:center;gap:20px;padding:14px 20px;
+                 opacity:${isPast ? '0.5' : '1'};cursor:pointer;"
+                 onclick="location.href='/position/${e.symbol}'">
+              <div style="min-width:48px;text-align:center;">
+                <div style="font-size:22px;font-weight:700;line-height:1;">${d.getDate()}</div>
+                <div style="font-size:11px;color:var(--text-muted);">
+                  ${d.toLocaleDateString('fr-FR', {weekday:'short'})}
+                </div>
+              </div>
+              <div style="width:1px;height:36px;background:var(--border);"></div>
+              <div style="flex:1;">
+                <div style="font-weight:600;font-size:14px;">
+                  <span style="color:var(--accent);">${e.symbol}</span>
+                  ${badge}
+                </div>
+                <div style="color:var(--text-muted);font-size:12px;margin-top:2px;">${e.company}</div>
+              </div>
+              <div style="color:var(--text-muted);font-size:12px;">
+                ${d.toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric'})}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+loadEarnings();
+</script>
+{% endblock %}

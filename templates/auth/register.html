@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Créer un compte — Portfolio Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css?v=10">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100dvh; }
+    .auth-wrap { width:100%; max-width:380px; padding:0 20px; }
+    .auth-logo { display:flex; align-items:center; gap:10px; margin-bottom:36px; }
+    .auth-logo-icon {
+      width:32px; height:32px; border-radius:8px; background:var(--accent);
+      display:flex; align-items:center; justify-content:center;
+      box-shadow:0 0 0 1px rgba(92,108,249,.5);
+    }
+    .auth-logo-icon svg { width:15px; height:15px; stroke:#fff; stroke-width:2.5; fill:none; }
+    .auth-logo-name { font-size:15px; font-weight:600; letter-spacing:-.02em; }
+    .auth-card {
+      background:var(--bg-surface); border:1px solid var(--border);
+      border-radius:var(--r-lg); padding:28px 28px 24px;
+    }
+    .auth-title { font-size:16px; font-weight:600; margin-bottom:4px; }
+    .auth-sub   { font-size:12.5px; color:var(--text-3); margin-bottom:24px; }
+    .field { margin-bottom:14px; }
+    .field label { display:block; font-size:11.5px; font-weight:500; color:var(--text-2); margin-bottom:6px; }
+    .field input {
+      width:100%; padding:8px 12px;
+      background:var(--bg-raised); border:1px solid var(--border-med);
+      border-radius:var(--r-sm); color:var(--text-1);
+      font-family:'Geist',sans-serif; font-size:13.5px; outline:none;
+      transition:border-color var(--t), box-shadow var(--t);
+    }
+    .field input:focus {
+      border-color:rgba(92,108,249,.5);
+      box-shadow:0 0 0 3px rgba(92,108,249,.08);
+    }
+    .error-msg { background:var(--red-bg); border:1px solid rgba(239,68,68,.2); color:#f87171; border-radius:var(--r-sm); padding:9px 12px; font-size:12.5px; margin-bottom:16px; }
+    .btn-full { width:100%; justify-content:center; padding:9px; font-size:13.5px; }
+    .auth-footer { text-align:center; margin-top:18px; font-size:12px; color:var(--text-3); }
+    .auth-footer a { color:var(--accent-2); text-decoration:none; }
+    .auth-footer a:hover { color:var(--text-1); }
+    .hint { font-size:11px; color:var(--text-3); margin-top:4px; }
+  </style>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-logo">
+    <div class="auth-logo-icon">
+      <svg viewBox="0 0 24 24" stroke-linecap="round">
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+        <polyline points="16 7 22 7 22 13"/>
+      </svg>
+    </div>
+    <span class="auth-logo-name">Portfolio Tracker</span>
+  </div>
+
+  <div class="auth-card">
+    <div class="auth-title">Créer un compte</div>
+    <div class="auth-sub">Votre portefeuille vous appartient</div>
+
+    {% if error %}
+    <div class="error-msg">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST">
+      <div class="field">
+        <label for="username">Nom d'utilisateur</label>
+        <input type="text" id="username" name="username" placeholder="alexis" required autofocus>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="vous@exemple.com" required>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" name="password" placeholder="Min 8 caractères" required>
+        <div class="hint">Au moins 8 caractères</div>
+      </div>
+      <div class="field">
+        <label for="confirm">Confirmer le mot de passe</label>
+        <input type="password" id="confirm" name="confirm" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" style="margin-top:4px;">Créer mon compte</button>
+    </form>
+  </div>
+
+  <div class="auth-footer">
+    Déjà un compte ? <a href="/login">Se connecter</a>
+  </div>
+</div>
+</body>
+</html>

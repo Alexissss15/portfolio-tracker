@@ -1,0 +1,35 @@
+# ── Python ───────────────────────────────────────
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# ── Données personnelles (jamais commitées) ───────
+data/portfolio.json
+data/portfolio_history.json
+data/users.db
+data/uploads/
+data/users/
+
+# On garde le dossier data/ mais pas son contenu
+!data/.gitkeep
+
+# ── macOS ─────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ── IDE ───────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Env ───────────────────────────────────────────
+.env
+.env.local

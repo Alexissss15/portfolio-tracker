@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Importer CSV — Portfolio Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Importer un fichier CSV</h1>
+    <p class="page-sub">Interactive Brokers · Bourse Direct · Trade Republic</p>
+  </div>
+</div>
+
+<div id="alert-box" class="hidden"></div>
+
+<div style="display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start;">
+
+  <!-- Main import card -->
+  <div class="card">
+
+    <!-- Broker selector -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--text-3);margin-bottom:10px;">Courtier / Compte</div>
+      <div id="broker-tabs" style="display:flex;gap:6px;flex-wrap:wrap;">
+        {% set brokers = [
+          ("auto", "Détection auto", "var(--bg-raised)", "var(--text-2)"),
+          ("IB",   "Interactive Brokers · CTO", None, None),
+          ("BD",   "Bourse Direct · PEA", None, None),
+          ("TR",   "Trade Republic · CTO", None, None)
+        ] %}
+        {% for id, label, bg, color in brokers %}
+        <button
+          class="broker-tab {% if id == 'auto' %}active{% endif %}"
+          data-broker="{{ id }}"
+          onclick="selectBroker('{{ id }}')"
+          style="padding:7px 14px;border-radius:var(--r-sm);border:1px solid var(--border-med);background:var(--bg-raised);color:var(--text-2);font-size:12.5px;font-weight:500;cursor:pointer;transition:all var(--t);font-family:inherit;">
+          {{ label }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Drop zone -->
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <input type="file" id="file-input" accept=".csv,.xlsx,.xls" multiple style="display:none" onchange="handleFiles(this.files)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p><strong>Cliquez ou glissez vos fichiers CSV</strong></p>
+      <p style="font-size:12px;margin-top:6px;color:var(--text-3);">CSV ou Excel (.xlsx) — transactions fusionnées sans doublons</p>
+      <div id="file-list" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;"></div>
+    </div>
+
+    <!-- Result -->
+    <div id="upload-state" class="hidden" style="margin-top:16px;">
+      <div id="uploading" style="display:flex;align-items:center;gap:10px;color:var(--text-2);">
+        <span class="spinner"></span> Import en cours…
+      </div>
+      <div id="result" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Instructions -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+
+    <div class="card">
+      <div style="font-weight:600;font-size:13px;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <span style="width:18px;height:18px;border-radius:4px;background:#0064ff;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;">IB</span>
+        Interactive Brokers
+      </div>
+      <ol style="padding-left:16px;line-height:2;color:var(--text-3);font-size:12px;">
+        <li>Client Portal → <strong style="color:var(--text-2)">Rapports → Flex Queries</strong></li>
+        <li>Sections : <span class="badge badge-purple" style="font-size:10px;">Open Positions</span> <span class="badge badge-purple" style="font-size:10px;">Trades</span></li>
+        <li>Format : <strong style="color:var(--text-2)">CSV</strong></li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;font-size:13px;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <span style="width:18px;height:18px;border-radius:4px;background:#e63946;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;">BD</span>
+        Bourse Direct — PEA
+      </div>
+      <ol style="padding-left:16px;line-height:2;color:var(--text-3);font-size:12px;">
+        <li>Mon espace → <strong style="color:var(--text-2)">Historique des mouvements</strong></li>
+        <li>Sélectionner la période souhaitée</li>
+        <li>Exporter en <strong style="color:var(--text-2)">CSV</strong></li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;font-size:13px;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <span style="width:18px;height:18px;border-radius:4px;background:#00b386;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;">TR</span>
+        Trade Republic — CTO
+      </div>
+      <ol style="padding-left:16px;line-height:2;color:var(--text-3);font-size:12px;">
+        <li>App / Web → <strong style="color:var(--text-2)">Profil → Documents</strong></li>
+        <li><strong style="color:var(--text-2)">Historique des transactions → Export CSV</strong></li>
+      </ol>
+    </div>
+
+    <div class="card" style="border-color:var(--accent-ring);background:var(--accent-glow);">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-2);margin-bottom:8px;">Colonnes détectées auto</div>
+      <div style="font-size:11.5px;color:var(--text-3);line-height:1.9;">
+        <div>✓ Symbol / ISIN, Description</div>
+        <div>✓ Quantité, PRU, Cours</div>
+        <div>✓ P&amp;L latent, Valeur marché</div>
+        <div>✓ Date, Devise, Frais</div>
+        <div>✓ P&amp;L réalisé</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedFiles = [];
+let selectedBroker = 'auto';
+
+function selectBroker(id) {
+  selectedBroker = id;
+  document.querySelectorAll('.broker-tab').forEach(btn => {
+    const active = btn.dataset.broker === id;
+    btn.style.background    = active ? 'var(--accent-glow)' : 'var(--bg-raised)';
+    btn.style.color         = active ? 'var(--accent-2)'    : 'var(--text-2)';
+    btn.style.borderColor   = active ? 'var(--accent-ring)'  : 'var(--border-med)';
+    btn.style.fontWeight    = active ? '600' : '500';
+  });
+}
+
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(fileList) {
+  const newFiles = Array.from(fileList).filter(f => /\.(csv|xlsx|xls)$/i.test(f.name));
+  if (!newFiles.length) { showAlert('error', 'Veuillez sélectionner des fichiers CSV.'); return; }
+  const existing = new Set(selectedFiles.map(f => f.name));
+  newFiles.forEach(f => { if (!existing.has(f.name)) selectedFiles.push(f); });
+  renderChips();
+
+  if (!document.getElementById('btn-upload')) {
+    const btn = document.createElement('button');
+    btn.id = 'btn-upload';
+    btn.className = 'btn btn-primary';
+    btn.style = 'margin-top:16px;width:100%;';
+    btn.onclick = uploadAll;
+    dropZone.parentElement.appendChild(btn);
+  }
+  document.getElementById('btn-upload').textContent =
+    `Importer ${selectedFiles.length} fichier${selectedFiles.length > 1 ? 's' : ''}`;
+}
+
+function renderChips() {
+  document.getElementById('file-list').innerHTML = selectedFiles.map((f, i) => `
+    <span class="badge badge-purple" style="font-size:12px;padding:4px 10px;">
+      ${f.name}
+      <span onclick="removeFile(${i})" style="margin-left:6px;cursor:pointer;opacity:.7;">✕</span>
+    </span>`).join('');
+}
+
+function removeFile(i) {
+  selectedFiles.splice(i, 1);
+  renderChips();
+  if (!selectedFiles.length) {
+    const btn = document.getElementById('btn-upload');
+    if (btn) btn.remove();
+  } else {
+    document.getElementById('btn-upload').textContent =
+      `Importer ${selectedFiles.length} fichier${selectedFiles.length > 1 ? 's' : ''}`;
+  }
+}
+
+async function uploadAll() {
+  if (!selectedFiles.length) return;
+  const stateEl  = document.getElementById('upload-state');
+  const uploadEl = document.getElementById('uploading');
+  const resultEl = document.getElementById('result');
+  const btn      = document.getElementById('btn-upload');
+
+  stateEl.classList.remove('hidden');
+  uploadEl.style.display = 'flex';
+  resultEl.classList.add('hidden');
+  btn.disabled = true;
+
+  const form = new FormData();
+  selectedFiles.forEach(f => form.append('file', f));
+  form.append('broker', selectedBroker);
+
+  try {
+    const res  = await fetch('/api/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    uploadEl.style.display = 'none';
+    resultEl.classList.remove('hidden');
+
+    if (!res.ok || data.error) {
+      resultEl.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+      btn.disabled = false;
+      return;
+    }
+
+    const s = data.summary;
+    const brokerLabel = {'auto':'Auto','IB':'Interactive Brokers','BD':'Bourse Direct','TR':'Trade Republic'}[selectedBroker] || selectedBroker;
+    resultEl.innerHTML = `
+      <div class="alert alert-success" style="flex-direction:column;align-items:flex-start;gap:8px;">
+        <strong>Import réussi ✓ — ${brokerLabel}</strong>
+        <div style="font-size:13px;line-height:1.8;">
+          ${s.positions} positions &nbsp;·&nbsp;
+          ${s.trades} transactions &nbsp;·&nbsp;
+          ${s.total_symbols} symboles au total
+        </div>
+        ${data.enriching ? `<div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--accent-2);margin-top:2px;"><span class="spinner"></span> Enrichissement des données en cours (~30s)…</div>` : ''}
+        <a href="/" class="btn btn-success" style="margin-top:4px;">Voir le dashboard →</a>
+      </div>
+      ${data.warnings?.length ? `<div class="alert alert-warning" style="margin-top:8px;font-size:12px;">${data.warnings.join('<br>')}</div>` : ''}
+    `;
+    selectedFiles = [];
+    renderChips();
+    btn.remove();
+  } catch(e) {
+    uploadEl.style.display = 'none';
+    resultEl.classList.remove('hidden');
+    resultEl.innerHTML = `<div class="alert alert-error">Erreur réseau : ${e.message}</div>`;
+    btn.disabled = false;
+  }
+}
+
+function showAlert(type, msg) {
+  const el = document.getElementById('alert-box');
+  el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  el.classList.remove('hidden');
+}
+</script>
+{% endblock %}
