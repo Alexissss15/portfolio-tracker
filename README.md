@@ -1,5 +1,7 @@
 # Portfolio Tracker
 
+> ⚠️ **Work in progress** — functional but actively developed. Feedback and suggestions welcome, open an [issue](https://github.com/Alexissss15/portfolio-tracker/issues) or reach out directly.
+
 A self-hosted portfolio tracker supporting **Interactive Brokers**, **Bourse Direct**, and **Trade Republic**. Built with Flask + Plotly.js. Runs entirely on your machine — your data never leaves your computer.
 
 ![Dashboard preview](https://raw.githubusercontent.com/placeholder/preview.png)
@@ -103,7 +105,12 @@ All data is stored **locally** in `data/portfolio.json`. No server, no cloud, no
 
 ## Contributing
 
-Pull requests welcome. Open an issue first for major changes.
+This is a personal project shared openly — all feedback is welcome.
+
+- **Bug ?** → open an [issue](https://github.com/Alexissss15/portfolio-tracker/issues)
+- **Feature idea ?** → open an issue or start a discussion
+- **Pull request ?** → go for it, describe what you changed and why
+- **Different broker ?** → if you can share an anonymized CSV export, I can add support for it
 
 ## License
 
